@@ -12,12 +12,14 @@ if (!isset($_SESSION['usuario_id'])) {
 }
 
 require_once "../../app/Models/Pedido.php";
+require_once "../../app/Helpers/PagamentoDireto.php";
 
 $pedidoModel = new Pedido();
 $pedidoId = (int) ($_GET['id'] ?? 0);
 $pedido = $pedidoModel->buscarPorId($pedidoId, (int) $_SESSION['usuario_id']);
 $statusHistorico = $pedido ? $pedidoModel->listarStatusHistorico($pedidoId, (int) $_SESSION['usuario_id']) : [];
 $aguardandoPagamento = $pedido && ($pedido['status'] ?? '') === 'Aguardando Pagamento';
+$blocosPagamento = $aguardandoPagamento ? PagamentoDireto::blocos($pedido) : [];
 
 ?>
 <!DOCTYPE html>
@@ -77,6 +79,65 @@ $aguardandoPagamento = $pedido && ($pedido['status'] ?? '') === 'Aguardando Paga
 
             <div class="row justify-content-center">
                 <div class="col-lg-7">
+
+                    <?php if ($aguardandoPagamento && $blocosPagamento): ?>
+                        <div class="card mb-4 border-warning">
+                            <div class="card-header fw-bold bg-warning-subtle">
+                                <i class="bi bi-wallet2"></i> Como pagar
+                            </div>
+                            <div class="card-body">
+                                <p class="small text-muted">
+                                    O pagamento é feito <strong>direto à loja</strong>: a EcoSistemPet não recebe nem repassa o dinheiro.
+                                    Depois de pagar, a loja confirma o recebimento aqui e o seu pedido segue.
+                                    <?php if (count($blocosPagamento) > 1): ?>
+                                        Como o pedido tem produtos de <strong><?= count($blocosPagamento) ?> lojas</strong>, pague cada loja separadamente.
+                                    <?php endif; ?>
+                                </p>
+
+                                <?php foreach ($blocosPagamento as $b): ?>
+                                    <div class="border rounded p-3 mb-3">
+                                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                            <strong><?= htmlspecialchars($b['nome']) ?></strong>
+                                            <span class="fs-5 fw-bold text-success">R$ <?= number_format((float) $b['valor'], 2, ',', '.') ?></span>
+                                        </div>
+
+                                        <?php if ($b['pix'] !== null): ?>
+                                            <div class="text-center my-3">
+                                                <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=<?= rawurlencode($b['pix']) ?>"
+                                                    alt="QR Code PIX de <?= htmlspecialchars($b['nome']) ?>" width="200" height="200" class="border rounded bg-white">
+                                            </div>
+                                            <label class="form-label small fw-semibold mb-1" for="pix<?= (int) $b['empresa_id'] ?>">PIX Copia e Cola</label>
+                                            <textarea id="pix<?= (int) $b['empresa_id'] ?>" class="form-control form-control-sm font-monospace" rows="3" readonly><?= htmlspecialchars($b['pix']) ?></textarea>
+                                            <button type="button" class="btn btn-sm btn-outline-primary mt-2" data-copiar="pix<?= (int) $b['empresa_id'] ?>">
+                                                <i class="bi bi-clipboard"></i> Copiar código
+                                            </button>
+                                        <?php else: ?>
+                                            <p class="small mt-2 mb-1">Esta loja ainda não cadastrou o PIX. Combine o pagamento pelos contatos abaixo.</p>
+                                        <?php endif; ?>
+
+                                        <div class="small mt-3">
+                                            <?php if ($b['telefone'] !== ''): ?><div><i class="bi bi-telephone"></i> <?= htmlspecialchars($b['telefone']) ?></div><?php endif; ?>
+                                            <?php if ($b['whatsapp'] !== ''): ?><div><i class="bi bi-whatsapp"></i> <a href="<?= htmlspecialchars($b['whatsapp']) ?>" target="_blank" rel="noopener">Falar no WhatsApp</a></div><?php endif; ?>
+                                            <?php if ($b['email'] !== ''): ?><div><i class="bi bi-envelope"></i> <?= htmlspecialchars($b['email']) ?></div><?php endif; ?>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+
+                                <p class="small text-muted mb-0">Informe o número do pedido (<strong><?= htmlspecialchars((string) ($pedido['numero_pedido'] ?? '')) ?></strong>) à loja ao pagar.</p>
+                            </div>
+                        </div>
+                        <script>
+                            document.querySelectorAll('[data-copiar]').forEach(function (b) {
+                                b.addEventListener('click', function () {
+                                    var t = document.getElementById(b.dataset.copiar);
+                                    t.select();
+                                    var ok = function () { var x = b.innerHTML; b.textContent = 'Copiado!'; setTimeout(function () { b.innerHTML = x; }, 1800); };
+                                    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t.value).then(ok, function () { document.execCommand('copy'); ok(); }); }
+                                    else { document.execCommand('copy'); ok(); }
+                                });
+                            });
+                        </script>
+                    <?php endif; ?>
 
                     <div class="card mb-4">
                         <div class="card-header fw-bold">

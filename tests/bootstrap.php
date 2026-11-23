@@ -43,6 +43,8 @@ require_once __DIR__ . '/../app/Controllers/PetVacinaController.php';
 require_once __DIR__ . '/../app/Helpers/PetAcesso.php';
 require_once __DIR__ . '/../app/Helpers/Videoteca.php';
 require_once __DIR__ . '/../app/Helpers/PixBrCode.php';
+require_once __DIR__ . '/../app/Helpers/PagamentoDireto.php';
+require_once __DIR__ . '/../app/Models/Pedido.php';
 require_once __DIR__ . '/../app/Models/AssinaturaPix.php';
 require_once __DIR__ . '/../app/Controllers/AssinaturaPixController.php';
 require_once __DIR__ . '/../app/Controllers/NotificacaoController.php';

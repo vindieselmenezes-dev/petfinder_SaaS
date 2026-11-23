@@ -150,6 +150,7 @@ final class Url
         'seguranca.php' => 'conta',
         'simular_assinatura.php' => 'empresas',
         'assinar_plano.php' => 'empresas',
+        'recebimento_empresa.php' => 'empresas',
         'simular_faturamento.php' => 'empresas',
         'solicitacoes_empresa.php' => 'agendamentos',
         'solicitacoes_compartilhadas.php' => 'agendamentos',

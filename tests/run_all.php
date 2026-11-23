@@ -100,6 +100,7 @@ require __DIR__ . '/PetAcessoTest.php';
 require __DIR__ . '/VideotecaTest.php';
 require __DIR__ . '/AssinaturaPixTest.php';
 require __DIR__ . '/ConfiguracoesTest.php';
+require __DIR__ . '/PagamentoDiretoTest.php';
 require __DIR__ . '/SolicitacaoAdocaoTest.php';
 require __DIR__ . '/ConversaTest.php';
 require __DIR__ . '/SuporteTest.php';

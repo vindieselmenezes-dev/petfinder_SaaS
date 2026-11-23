@@ -226,6 +226,12 @@ include_once __DIR__ . '/../../app/Includes/menu.php';
         <a href="<?= Url::pagina('consultas_empresa.php') ?>?empresa_id=<?php echo $empresaId; ?>" class="btn"
             style="background: #015C1E; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block; margin-left: 10px;">🩺
             Consultas Agendadas</a>
+        <a href="<?= Url::pagina('vendas_empresa.php') ?>?empresa_id=<?php echo $empresaId; ?>" class="btn"
+            style="background: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block; margin-left: 10px;">💰
+            Vendas</a>
+        <a href="<?= Url::pagina('recebimento_empresa.php') ?>?empresa_id=<?php echo $empresaId; ?>" class="btn"
+            style="background: #2563eb; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block; margin-left: 10px;">🏦
+            Recebimento (PIX)</a>
     </div>
 
     <!-- HISTÓRICO EM FORMATO DE CARDS MOBILE -->

@@ -230,9 +230,9 @@ unset($_SESSION['checkout_erro']);
                         <?php else: ?>
                             <div class="alert alert-warning small">
                                 <i class="bi bi-info-circle"></i>
-                                O pagamento online ainda não está disponível. Seu pedido será registrado
-                                como <strong>Aguardando Pagamento</strong> e só será liberado depois que
-                                a equipe confirmar o pagamento.
+                                O pagamento é feito <strong>direto à loja</strong>: a EcoSistemPet não recebe o dinheiro.
+                                Ao confirmar, você verá o PIX (QR code e Copia e Cola) e os contatos de cada loja.
+                                O pedido fica como <strong>Aguardando Pagamento</strong> até a loja confirmar o recebimento.
                             </div>
                         <?php endif; ?>
 
