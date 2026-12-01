@@ -1,0 +1,11 @@
+Branch sugerida:  pagamento-direto-loja
+
+Mensagem do commit:
+  Marketplace com pagamento direto a loja (PIX da loja) e loja confirmando o recebimento
+
+  - Loja cadastra a chave PIX em Painel > Recebimento (PIX); migracao 035
+  - Pedido mostra "Como pagar" por loja: QR code, PIX copia e cola e contatos
+  - Loja confirma o recebimento e atende pedidos proprios (pedido misto continua com o administrador)
+  - Loja e avisada de pedido novo; comissao do marketplace em 0%
+  - Aviso do checkout atualizado; atalhos Vendas e Recebimento no painel da empresa
+  - Testes: tests/PagamentoDiretoTest.php

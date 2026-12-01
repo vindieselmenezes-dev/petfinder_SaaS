@@ -126,7 +126,7 @@ function renderizarCardEmpresaClinica(array $empresa): string
 
         <section>
             <h1 class="visually-hidden">Clínica Veterinária</h1>
-            <img src="../../assets/img/servicos/banner-clinica-novo.png" class="banner-clinica"
+            <img src="../../assets/img/servicos/banner-clinica-novo.jpg" class="banner-clinica"
                 alt="Banner da clínica veterinária com serviços de consulta e atendimento especializado">
         </section>
 
