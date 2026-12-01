@@ -23,6 +23,7 @@ require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/MetricaEmpresa.php';
 require_once __DIR__ . '/Notificacao.php';
 require_once __DIR__ . '/../Helpers/PagamentoSimulado.php';
+require_once __DIR__ . '/../Helpers/EmpresaAcesso.php';
 
 class Pedido
 {
@@ -131,6 +132,7 @@ class Pedido
             $this->pdo->commit();
 
             $this->registrarMetricasCheckout($itensValidados, $usuarioId);
+            $this->avisarLojasNovoPedido($pedidoId, $numeroPedido, $aprovarAgora);
 
             return [
                 'sucesso' => true,
@@ -391,7 +393,7 @@ class Pedido
             SELECT
                 pi.id, pi.pedido_id, pi.produto_id, pi.quantidade,
                 pi.preco_unitario, pi.subtotal, pi.valor_comissao, pi.valor_repasse,
-                pr.nome AS produto_nome, e.nome_fantasia AS empresa_nome
+                pr.nome AS produto_nome, pr.empresa_id, e.nome_fantasia AS empresa_nome
             FROM pedido_itens pi
             JOIN produtos pr ON pr.id = pi.produto_id
             LEFT JOIN empresas e ON e.id = pr.empresa_id
@@ -449,6 +451,105 @@ class Pedido
      * Um mesmo pedido pode ter produtos de várias empresas diferentes
      * (carrinho multi-loja); por isso a lista é por ITEM, não por pedido.
      */
+    /** Status que a LOJA pode escolher (pedido sem "Aguardando Pagamento": voltar a esse status não faz sentido). */
+    public const STATUS_DA_LOJA = ['Pago', 'Separação', 'Enviado', 'Entregue', 'Cancelado'];
+
+    /** A loja não mexe em pedido já encerrado, nem volta para "Aguardando Pagamento". */
+    public static function statusPermitidoParaLoja(string $atual, string $novo): bool
+    {
+        if (in_array($atual, ['Entregue', 'Cancelado'], true)) {
+            return false;
+        }
+
+        return in_array($novo, self::STATUS_DA_LOJA, true) && $novo !== $atual;
+    }
+
+    /** Id da loja quando TODOS os itens do pedido são dela; null se o pedido mistura lojas (ou não existe). */
+    public function lojaUnicaDoPedido(int $pedidoId): ?int
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(DISTINCT pr.empresa_id) AS lojas, MIN(pr.empresa_id) AS loja, SUM(pr.empresa_id IS NULL) AS sem_loja
+            FROM pedido_itens pi JOIN produtos pr ON pr.id = pi.produto_id
+            WHERE pi.pedido_id = :id
+        ");
+        $stmt->execute([':id' => $pedidoId]);
+        $l = $stmt->fetch();
+
+        if (!$l || (int) $l['lojas'] !== 1 || (int) $l['sem_loja'] > 0) {
+            return null;
+        }
+
+        return (int) $l['loja'];
+    }
+
+    /** Quem da equipe da loja pode atender pedidos: só em pedido que é inteiro daquela loja. */
+    public function usuarioPodeAtenderComoLoja(int $pedidoId, int $usuarioId): bool
+    {
+        $loja = $this->lojaUnicaDoPedido($pedidoId);
+        if ($loja === null) {
+            return false;
+        }
+
+        return EmpresaAcesso::temAcesso($this->pdo, $loja, $usuarioId, ['proprietario', 'administrador', 'financeiro', 'atendente']);
+    }
+
+    /**
+     * Pedidos que têm itens da loja, um por linha, com o total da parte dela e se ela pode atender sozinha.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function listarPedidosDaLoja(int $empresaId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT p.id, p.numero_pedido, p.status, p.criado_em,
+                   SUM(pi.subtotal) AS total_loja,
+                   (SELECT COUNT(DISTINCT pr2.empresa_id) FROM pedido_itens pi2 JOIN produtos pr2 ON pr2.id = pi2.produto_id WHERE pi2.pedido_id = p.id) AS qtd_lojas,
+                   CONCAT(u.nome, ' ', u.sobrenome) AS cliente_nome, u.telefone AS cliente_telefone
+            FROM pedidos p
+            JOIN pedido_itens pi ON pi.pedido_id = p.id
+            JOIN produtos pr ON pr.id = pi.produto_id
+            JOIN usuarios u ON u.id = p.usuario_id
+            WHERE pr.empresa_id = :empresa_id
+            GROUP BY p.id, p.numero_pedido, p.status, p.criado_em, u.nome, u.sobrenome, u.telefone
+            ORDER BY p.criado_em DESC, p.id DESC
+        ");
+        $stmt->execute([':empresa_id' => $empresaId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /** Avisa a equipe de cada loja do pedido. Nunca derruba a compra: qualquer falha só vai para o log. */
+    private function avisarLojasNovoPedido(int $pedidoId, string $numeroPedido, bool $jaPago): void
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT pr.empresa_id, SUM(pi.subtotal) AS total
+                FROM pedido_itens pi JOIN produtos pr ON pr.id = pi.produto_id
+                WHERE pi.pedido_id = :id AND pr.empresa_id IS NOT NULL
+                GROUP BY pr.empresa_id
+            ");
+            $stmt->execute([':id' => $pedidoId]);
+            $lojas = $stmt->fetchAll();
+
+            $equipe = $this->pdo->prepare("
+                SELECT usuario_id FROM empresa_equipe
+                WHERE empresa_id = :e AND status = 'ativo' AND papel IN ('proprietario','administrador','financeiro','atendente')
+            ");
+            $notificacao = new Notificacao();
+
+            foreach ($lojas as $loja) {
+                $equipe->execute([':e' => (int) $loja['empresa_id']]);
+                $msg = 'Pedido ' . $numeroPedido . ' (R$ ' . number_format((float) $loja['total'], 2, ',', '.') . ')'
+                    . ($jaPago ? '.' : ': o cliente vai pagar direto a você por PIX. Confirme quando receber.');
+                foreach ($equipe->fetchAll(PDO::FETCH_COLUMN) as $usuarioId) {
+                    $notificacao->criar((int) $usuarioId, 'Novo pedido na sua loja', $msg, 'Sistema', Url::pagina('vendas_empresa.php') . '?empresa_id=' . (int) $loja['empresa_id']);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[Pedido::avisarLojasNovoPedido] ' . $e->getMessage());
+        }
+    }
+
     public function listarVendasPorEmpresa(int $empresaId): array
     {
         $stmt = $this->pdo->prepare("

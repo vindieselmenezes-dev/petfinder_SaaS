@@ -26,21 +26,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     Middleware::exigirCsrfValido();
 
+    // Segundo formulário desta página: chave PIX que recebe os pagamentos dos planos.
+    if (($_POST['form'] ?? '') === 'pix') {
+        $erroPix = (new AssinaturaPixController())->salvarConfigPix(
+            (string) ($_POST['pix_chave'] ?? ''),
+            (string) ($_POST['pix_beneficiario'] ?? ''),
+            (string) ($_POST['pix_cidade'] ?? '')
+        );
+        if ($erroPix === null) {
+            Flash::sucesso('Chave PIX salva. Os pedidos de plano novos já usam esses dados.');
+        } else {
+            Flash::erro($erroPix);
+        }
+        header('Location: ' . Url::pagina('admin_configuracoes.php'));
+        exit;
+    }
+
     $novoValor = ($_POST['moderacao_campanhas_ativa'] ?? '0') === '1' ? '1' : '0';
 
-    $stmt = $pdo->prepare("
-        UPDATE configuracoes SET valor_config = :valor WHERE chave_config = :chave
-    ");
-    $stmt->execute([':valor' => $novoValor, ':chave' => CHAVE_MODERACAO_CAMPANHAS]);
-
-    if ($stmt->rowCount() === 0) {
-        // A chave ainda não existe (migration_026 não aplicada) — cria
-        // na hora, pra essa tela funcionar mesmo assim.
-        $pdo->prepare("
-            INSERT INTO configuracoes (chave_config, valor_config, descricao)
-            VALUES (:chave, :valor, 'Se \"1\", toda campanha/evento/doação nova de um parceiro entra como pendente até um administrador aprovar.')
-        ")->execute([':chave' => CHAVE_MODERACAO_CAMPANHAS, ':valor' => $novoValor]);
-    }
+    // Cria a chave se ainda não existir (migration_026 não aplicada) ou só atualiza o valor.
+    // Não dá para depender de rowCount(): salvar o MESMO valor devolve 0 linhas alteradas, e o
+    // INSERT que vinha depois estourava erro de chave duplicada (HTTP 500).
+    $pdo->prepare("
+        INSERT INTO configuracoes (chave_config, valor_config, descricao)
+        VALUES (:chave, :valor, 'Se \"1\", toda campanha/evento/doação nova de um parceiro entra como pendente até um administrador aprovar.')
+        ON DUPLICATE KEY UPDATE valor_config = VALUES(valor_config)
+    ")->execute([':chave' => CHAVE_MODERACAO_CAMPANHAS, ':valor' => $novoValor]);
 
     Flash::sucesso($novoValor === '1' ? 'Moderação de campanhas ativada.' : 'Moderação de campanhas desativada.');
     header('Location: ' . Url::pagina('admin_configuracoes.php'));
@@ -54,6 +65,9 @@ $valorAtual = $stmt->fetchColumn();
 // false = a linha nem existe ainda (migration_026 não aplicada nesse banco)
 $migrationAplicada = $valorAtual !== false;
 $moderacaoAtiva = $migrationAplicada && (string) $valorAtual === '1';
+
+$stmtPix = $pdo->query("SELECT chave_config, valor_config FROM configuracoes WHERE chave_config IN ('pix_chave','pix_beneficiario','pix_cidade')");
+$pix = $stmtPix->fetchAll(PDO::FETCH_KEY_PAIR);
 
 $tituloPagina = 'Configurações gerais';
 
@@ -103,6 +117,44 @@ require_once __DIR__ . '/../../app/Includes/menu.php';
             </div>
 
             <button type="submit" class="btn btn-primary">Salvar</button>
+        </form>
+
+        <hr class="my-4">
+
+        <h2 class="h5 fw-bold">Chave PIX dos planos</h2>
+        <p class="small text-muted">
+            É para essa chave que empresas e prestadores pagam a assinatura. O pedido gera um PIX com o valor do plano e um
+            código de identificação, e você confirma o recebimento em
+            <a href="<?= Url::pagina('admin_assinaturas.php') ?>">Assinaturas de Planos</a>.
+            Sem os três campos preenchidos, o botão de assinar fica indisponível.
+        </p>
+
+        <form method="POST">
+            <?= Csrf::campoHtml() ?>
+            <input type="hidden" name="form" value="pix">
+
+            <div class="mb-3">
+                <label for="pix_chave" class="form-label fw-semibold">Chave PIX</label>
+                <input type="text" class="form-control" id="pix_chave" name="pix_chave" maxlength="77"
+                    value="<?= htmlspecialchars((string) ($pix['pix_chave'] ?? '')) ?>" autocomplete="off">
+                <div class="form-text">CPF ou CNPJ (só números), e-mail, celular no formato +5511999999999 ou chave aleatória.</div>
+            </div>
+            <div class="row">
+                <div class="col-md-7 mb-3">
+                    <label for="pix_beneficiario" class="form-label fw-semibold">Nome do recebedor</label>
+                    <input type="text" class="form-control" id="pix_beneficiario" name="pix_beneficiario" maxlength="25"
+                        value="<?= htmlspecialchars((string) ($pix['pix_beneficiario'] ?? '')) ?>">
+                    <div class="form-text">Como aparece para quem paga. Até 25 letras, sem acento.</div>
+                </div>
+                <div class="col-md-5 mb-3">
+                    <label for="pix_cidade" class="form-label fw-semibold">Cidade</label>
+                    <input type="text" class="form-control" id="pix_cidade" name="pix_cidade" maxlength="15"
+                        value="<?= htmlspecialchars((string) ($pix['pix_cidade'] ?? '')) ?>">
+                    <div class="form-text">Até 15 letras.</div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Salvar chave PIX</button>
         </form>
 
     </div>

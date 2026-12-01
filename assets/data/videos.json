@@ -15,5 +15,12 @@
     "capa": "uploads/videos/passeios-seguros.jpg",
     "ativo": true
   },
-  "videos": []
+  "videos": [
+    {
+      "titulo": "Dez sinais de que seu pet quer se comunicar com você",
+      "tipo": "arquivo",
+      "arquivo": "assets/videos/whatsapp-video-2026-11-20-162500.mp4",
+      "ativo": true
+    }
+  ]
 }

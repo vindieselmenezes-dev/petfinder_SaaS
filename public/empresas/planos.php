@@ -21,6 +21,14 @@ $exibindoParaEntidadeExistente = $empresaId > 0 || $prestadorId > 0;
 // (só suporte/administrador ou modo demonstração conseguem simular a troca).
 $podeContratarPlano = PagamentoSimulado::usuarioPodeSimular($empresaId);
 
+// Contratação por PIX com confirmação manual: aparece quando a chave PIX da plataforma está
+// configurada e quem está vendo a página é o responsável pela empresa/perfil.
+require_once __DIR__ . '/../../app/Controllers/AssinaturaPixController.php';
+$pixCtrl = new AssinaturaPixController();
+$podeAssinarPix = isset($_SESSION['usuario_id'])
+    && $pixCtrl->configPix() !== null
+    && $pixCtrl->usuarioPodeAssinar((int) $_SESSION['usuario_id'], $empresaId ?: null, $prestadorId ?: null);
+
 ?>
 
 <!DOCTYPE html>
@@ -127,6 +135,11 @@ $podeContratarPlano = PagamentoSimulado::usuarioPodeSimular($empresaId);
                                     <button class="btn btn-outline-secondary w-100" disabled>
                                         Já utilizado no cadastro
                                     </button>
+                                <?php elseif (($empresaId > 0 || $prestadorId > 0) && !$podeContratarPlano && $podeAssinarPix): ?>
+                                    <a href="assinar_plano.php?<?= $empresaId > 0 ? 'empresa_id=' . $empresaId : 'prestador_id=' . $prestadorId ?>&plano_id=<?= (int) $plano['id'] ?>"
+                                        class="btn <?= $destaque ? 'btn-warning' : 'btn-success' ?> w-100">
+                                        Assinar com PIX
+                                    </a>
                                 <?php elseif (($empresaId > 0 || $prestadorId > 0) && !$podeContratarPlano): ?>
                                     <button class="btn btn-outline-secondary w-100" disabled>
                                         Contratação online em breve
@@ -147,6 +160,14 @@ $podeContratarPlano = PagamentoSimulado::usuarioPodeSimular($empresaId);
                                     </a>
                                     <a href="../agendamentos/cadastrar_prestador.php" class="btn btn-outline-secondary w-100">
                                         Sou prestador autônomo
+                                    </a>
+                                <?php endif; ?>
+
+                                <?php if ($podeContratarPlano && $podeAssinarPix && (float) $plano['preco_mensal'] > 0 && ($empresaId > 0 || $prestadorId > 0)): ?>
+                                    <?php /* Simulação ligada (local/demo): o PIX real continua disponível como segunda opção. */ ?>
+                                    <a href="assinar_plano.php?<?= $empresaId > 0 ? 'empresa_id=' . $empresaId : 'prestador_id=' . $prestadorId ?>&plano_id=<?= (int) $plano['id'] ?>"
+                                        class="btn btn-outline-success w-100 mt-2">
+                                        Assinar com PIX
                                     </a>
                                 <?php endif; ?>
                             </div>

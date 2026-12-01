@@ -137,8 +137,62 @@ include_once __DIR__ . '/../../app/Includes/menu.php';
             <p style="margin: 0 0 10px 0;">
                 Plano atual: <strong><?php echo htmlspecialchars($empresaData['plano_nome'] ?? $planoGratis); ?></strong>
             </p>
+            <?php
+            // Validade do plano, pedido de PIX em aberto e renovação. Qualquer falha aqui (ex.: migração 034 ainda
+            // não aplicada) apenas esconde este bloco: o painel continua funcionando.
+            $vencimentoTxt = '';
+            $vencimentoCor = '#7f8c8d';
+            $pedidoAberto = null;
+            $podeRenovarPix = false;
+            try {
+                $stmtPlano = $pdo->prepare('SELECT e.plano_expira_em, e.plano_id, p.preco_mensal FROM empresas e LEFT JOIN planos p ON p.id = e.plano_id WHERE e.id = ?');
+                $stmtPlano->execute([$empresaId]);
+                $infoPlano = $stmtPlano->fetch() ?: [];
+
+                if (!empty($infoPlano['plano_expira_em'])) {
+                    $diff = (new DateTime('today'))->diff(new DateTime((string) $infoPlano['plano_expira_em']));
+                    $diasRestantes = $diff->invert ? -$diff->days : $diff->days;
+                    $dataBr = date('d/m/Y', strtotime((string) $infoPlano['plano_expira_em']));
+                    if ($diasRestantes < 0) {
+                        $vencimentoTxt = 'Vencido em ' . $dataBr . ' — sua empresa deixou de aparecer nas buscas.';
+                        $vencimentoCor = '#e74c3c';
+                    } elseif ($diasRestantes <= 7) {
+                        $vencimentoTxt = 'Vence em ' . $diasRestantes . ' dia(s) (' . $dataBr . ').';
+                        $vencimentoCor = '#e67e22';
+                    } else {
+                        $vencimentoTxt = 'Ativo até ' . $dataBr . ' (' . $diasRestantes . ' dias).';
+                        $vencimentoCor = '#27ae60';
+                    }
+                }
+
+                $stmtAberto = $pdo->prepare("SELECT id FROM assinaturas_solicitacoes WHERE empresa_id = ? AND status = 'Aguardando' ORDER BY id DESC LIMIT 1");
+                $stmtAberto->execute([$empresaId]);
+                $pedidoAberto = $stmtAberto->fetchColumn() ?: null;
+
+                require_once __DIR__ . '/../../app/Controllers/AssinaturaPixController.php';
+                $pixPainel = new AssinaturaPixController();
+                $podeRenovarPix = (float) ($infoPlano['preco_mensal'] ?? 0) > 0
+                    && $pixPainel->configPix() !== null
+                    && $pixPainel->usuarioPodeAssinar($usuarioId, $empresaId, null);
+            } catch (Throwable $e) {
+                error_log('[painel_b2b] bloco de plano: ' . $e->getMessage());
+            }
+            ?>
+            <?php if ($vencimentoTxt !== ''): ?>
+                <p style="margin: 0 0 10px 0; color: <?php echo $vencimentoCor; ?>; font-weight: bold;"><?php echo htmlspecialchars($vencimentoTxt); ?></p>
+            <?php endif; ?>
+            <?php if ($pedidoAberto): ?>
+                <p style="margin: 0 0 10px 0; background:#fff8e1; border-left:4px solid #f39c12; padding:8px 12px; border-radius:6px;">
+                    Você tem um pagamento por PIX aguardando confirmação.
+                    <a href="assinar_plano.php?id=<?php echo (int) $pedidoAberto; ?>">Ver o PIX</a>
+                </p>
+            <?php endif; ?>
             <a href="planos.php?empresa_id=<?php echo $empresaId; ?>" class="btn-acao"
                 style="background:#015C1E; color:white;">Ver planos e trocar</a>
+            <?php if ($podeRenovarPix && !$pedidoAberto): ?>
+                <a href="assinar_plano.php?empresa_id=<?php echo $empresaId; ?>&plano_id=<?php echo (int) $infoPlano['plano_id']; ?>" class="btn-acao"
+                    style="background:#27ae60; color:white;">Renovar com PIX</a>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 
@@ -172,6 +226,12 @@ include_once __DIR__ . '/../../app/Includes/menu.php';
         <a href="<?= Url::pagina('consultas_empresa.php') ?>?empresa_id=<?php echo $empresaId; ?>" class="btn"
             style="background: #015C1E; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block; margin-left: 10px;">🩺
             Consultas Agendadas</a>
+        <a href="<?= Url::pagina('vendas_empresa.php') ?>?empresa_id=<?php echo $empresaId; ?>" class="btn"
+            style="background: #e67e22; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block; margin-left: 10px;">💰
+            Vendas</a>
+        <a href="<?= Url::pagina('recebimento_empresa.php') ?>?empresa_id=<?php echo $empresaId; ?>" class="btn"
+            style="background: #2563eb; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block; margin-left: 10px;">🏦
+            Recebimento (PIX)</a>
     </div>
 
     <!-- HISTÓRICO EM FORMATO DE CARDS MOBILE -->

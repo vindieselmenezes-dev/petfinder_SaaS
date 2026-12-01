@@ -1055,3 +1055,32 @@ main.container h2 {
         animation: none !important;
     }
 }
+
+/* ==========================================================
+   AVISOS DE CONFIRMAÇÃO (Flash)
+   O topo é fixo (z-index 1000) e o aviso era desenhado no começo da
+   página, ESCONDIDO atrás dele: o usuário salvava e não via nada.
+   Agora ele fica logo abaixo do topo, por cima do conteúdo.
+   ========================================================== */
+.wrapper > .alert.alert-dismissible {
+    position: fixed;
+    top: 92px;
+    left: 260px;
+    right: 24px;
+    z-index: 1100;
+    margin: 0 !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+}
+
+/* Páginas sem sidebar (visitante): o aviso começa na borda */
+.wrapper:has(main.sem-sidebar) > .alert.alert-dismissible {
+    left: 24px;
+}
+
+@media (max-width: 1024px), (max-height: 500px) and (orientation: landscape) {
+    .wrapper > .alert.alert-dismissible {
+        top: 84px;
+        left: 12px;
+        right: 12px;
+    }
+}

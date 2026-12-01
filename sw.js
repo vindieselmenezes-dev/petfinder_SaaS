@@ -93,7 +93,11 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 function isCodeAsset(url) {
-    return /\.(css|js)$/.test(url.pathname) || url.pathname.endsWith("manifest.json");
+    return (
+        /\.(css|js)$/.test(url.pathname) ||
+        url.pathname.endsWith("manifest.json") ||
+        url.pathname.startsWith(BASE + "assets/data/")
+    );
 }
 
 function isStaticAsset(url) {

@@ -142,6 +142,7 @@ function menuGrupo(string $titulo, string $icone, array $itens, string $paginaAt
                 </li>
                 <li><a href="<?= Url::pagina('suporte_admin.php') ?>">🛠️ Painel de Suporte</a></li>
                 <li><a href="<?= Url::pagina('admin_pedidos.php') ?>">💳 Pedidos e Pagamentos</a></li>
+                <li><a href="<?= Url::pagina('admin_assinaturas.php') ?>">🧾 Assinaturas de Planos</a></li>
                 <li><a href="<?= Url::pagina('admin_parceiros.php') ?>">🤝 Moderação de Parceiros</a></li>
                 <li><a href="<?= Url::pagina('admin_campanhas.php') ?>">🛡️ Moderação de Campanhas</a></li>
                 <li><a href="<?= Url::pagina('admin_alertas_pet.php') ?>">🚨 Moderação de Alertas Pet</a></li>

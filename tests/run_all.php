@@ -1,7 +1,4 @@
-
-
-
-?php
+<?php
 
 declare(strict_types=1);
 
@@ -101,6 +98,9 @@ require __DIR__ . '/HistoricoStatusTest.php';
 require __DIR__ . '/PetVacinaTest.php';
 require __DIR__ . '/PetAcessoTest.php';
 require __DIR__ . '/VideotecaTest.php';
+require __DIR__ . '/AssinaturaPixTest.php';
+require __DIR__ . '/ConfiguracoesTest.php';
+require __DIR__ . '/PagamentoDiretoTest.php';
 require __DIR__ . '/SolicitacaoAdocaoTest.php';
 require __DIR__ . '/ConversaTest.php';
 require __DIR__ . '/SuporteTest.php';
